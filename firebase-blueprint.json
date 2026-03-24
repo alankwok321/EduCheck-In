@@ -1,0 +1,61 @@
+{
+  "entities": {
+    "Session": {
+      "title": "Attendance Session",
+      "description": "A session created by a teacher to collect attendance.",
+      "type": "object",
+      "properties": {
+        "teacherId": { "type": "string", "description": "UID of the teacher who created the session." },
+        "lat": { "type": "number", "description": "Latitude of the session center." },
+        "lng": { "type": "number", "description": "Longitude of the session center." },
+        "radius": { "type": "number", "description": "Allowed radius in meters." },
+        "timestamp": { "type": "integer", "description": "Creation time in milliseconds." },
+        "active": { "type": "boolean", "description": "Whether the session is currently active." },
+        "teacherName": { "type": "string", "description": "Name of the teacher." },
+        "endTime": { "type": "integer", "description": "End time of the session in milliseconds." }
+      },
+      "required": ["teacherId", "lat", "lng", "radius", "timestamp", "active"]
+    },
+    "Attendance": {
+      "title": "Attendance Record",
+      "description": "A record of a student's attendance attempt.",
+      "type": "object",
+      "properties": {
+        "sessionId": { "type": "string", "description": "ID of the session." },
+        "studentName": { "type": "string", "description": "Name of the student." },
+        "lat": { "type": "number", "description": "Latitude of the student's location." },
+        "lng": { "type": "number", "description": "Longitude of the student's location." },
+        "distance": { "type": "number", "description": "Calculated distance from session center." },
+        "status": { "type": "string", "enum": ["success", "failed"], "description": "Status of the attendance attempt." },
+        "timestamp": { "type": "integer", "description": "Time of the attempt in milliseconds." },
+        "studentId": { "type": "string", "description": "UID of the student." }
+      },
+      "required": ["sessionId", "studentName", "lat", "lng", "distance", "status", "timestamp", "studentId"]
+    },
+    "User": {
+      "title": "User Profile",
+      "description": "Profile information for teachers and students.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["teacher", "student", "admin"] }
+      },
+      "required": ["name", "email", "role"]
+    }
+  },
+  "firestore": {
+    "sessions/{sessionId}": {
+      "schema": "Session",
+      "description": "Collection of attendance sessions."
+    },
+    "attendances/{attendanceId}": {
+      "schema": "Attendance",
+      "description": "Collection of attendance records."
+    },
+    "users/{userId}": {
+      "schema": "User",
+      "description": "User profiles."
+    }
+  }
+}

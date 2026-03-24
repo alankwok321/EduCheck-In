@@ -1,0 +1,8 @@
+{
+  "name": "簽到系統",
+  "description": "一個基於位置的簽到系統，使用二維碼和地理圍欄來驗證出席情況。",
+  "requestFramePermissions": [
+    "camera",
+    "geolocation"
+  ]
+}

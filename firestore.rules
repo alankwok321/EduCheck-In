@@ -1,0 +1,118 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Fields:
+    //   - name: string (required)
+    //   - email: string (required)
+    //   - role: string (required, 'teacher' | 'student')
+    //
+    // Collection: sessions
+    // Fields:
+    //   - teacherId: string (required, immutable)
+    //   - teacherName: string (optional)
+    //   - lat: number (required)
+    //   - lng: number (required)
+    //   - radius: number (required)
+    //   - timestamp: int (required)
+    //   - active: bool (required)
+    //   - endTime: int (optional)
+    //
+    // Collection: attendances
+    // Fields:
+    //   - sessionId: string (required)
+    //   - studentName: string (required)
+    //   - lat: number (required)
+    //   - lng: number (required)
+    //   - distance: number (required)
+    //   - status: string (required, 'success' | 'failed')
+    //   - timestamp: int (required)
+    //   - studentId: string (required, immutable)
+    //
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (
+          (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin') ||
+          (request.auth.token.email == "alankwok321@gmail.com" && request.auth.token.email_verified == true) ||
+          (request.auth.token.email == "danielkwok.ai@gmail.com" && request.auth.token.email_verified == true)
+        );
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['name', 'email', 'role']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.email is string && data.email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$") &&
+             data.role in ['teacher', 'student', 'admin'];
+    }
+
+    function isValidSession(data) {
+      return data.keys().hasAll(['teacherId', 'lat', 'lng', 'radius', 'timestamp', 'active']) &&
+             data.teacherId is string &&
+             data.lat is number &&
+             data.lng is number &&
+             data.radius is number &&
+             data.timestamp is int &&
+             data.active is bool &&
+             (!('endTime' in data) || data.endTime == null || data.endTime is int) &&
+             (!('teacherName' in data) || data.teacherName is string);
+    }
+
+    function isValidAttendance(data) {
+      return data.keys().hasAll(['sessionId', 'studentName', 'lat', 'lng', 'distance', 'status', 'timestamp', 'studentId']) &&
+             data.sessionId is string &&
+             data.studentName is string && data.studentName.size() > 0 && data.studentName.size() < 100 &&
+             data.lat is number &&
+             data.lng is number &&
+             data.distance is number &&
+             data.status in ['success', 'failed'] &&
+             data.timestamp is int &&
+             data.studentId == request.auth.uid;
+    }
+
+    // Rules
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if (isOwner(userId) || isAdmin()) && isValidUser(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /sessions/{sessionId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidSession(request.resource.data) && request.resource.data.teacherId == request.auth.uid;
+      allow update: if isAuthenticated() && (resource.data.teacherId == request.auth.uid || isAdmin());
+      allow delete: if isAuthenticated() && (
+        (('teacherId' in resource.data) && resource.data.teacherId == request.auth.uid) || 
+        isAdmin() ||
+        (!('teacherId' in resource.data)) // Allow deleting legacy sessions without teacherId
+      );
+    }
+
+    match /attendances/{attendanceId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidAttendance(request.resource.data);
+      allow update: if false; // Attendance records are immutable
+      allow delete: if isAuthenticated() && (
+        isAdmin() || 
+        (exists(/databases/$(database)/documents/sessions/$(resource.data.sessionId)) && 
+         get(/databases/$(database)/documents/sessions/$(resource.data.sessionId)).data.teacherId == request.auth.uid)
+      );
+    }
+  }
+}
